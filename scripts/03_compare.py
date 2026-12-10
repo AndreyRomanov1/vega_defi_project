@@ -1,7 +1,7 @@
 """Шаг 3 конвейера: сравнение четырёх стратегий на периодах подбора и проверки.
 
-Параметры гейта — по умолчанию (GatedBasisParams) либо из results/gate_params.json,
-если подбор уже выполнен.
+Всегда строится таблица с параметрами гейта по умолчанию (GatedBasisParams);
+если подбор уже выполнен (results/gate_params.json), то и с подобранными.
 """
 import json
 import sys
@@ -11,17 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd  # noqa: E402
 
-from basisgate.backtest import STRATEGY_NAMES, compute_metrics, load_hourly, run  # noqa: E402
-from basisgate.calibration import AlphaCalibration  # noqa: E402
+from basisgate.backtest import STRATEGY_NAMES, compute_metrics, load_calibration, load_hourly, run  # noqa: E402
 from basisgate.config import COINS, IS_END, IS_START, OOS_END, OOS_START, ROOT  # noqa: E402
 
 PERIODS = {"IS": (IS_START, IS_END), "OOS": (OOS_START, OOS_END)}
-
-
-def load_calibration(coin: str) -> AlphaCalibration:
-    raw = json.loads((ROOT / "results" / "calibration.json").read_text())[coin]
-    fields = AlphaCalibration.__dataclass_fields__
-    return AlphaCalibration(**{k: v for k, v in raw.items() if k in fields})
 
 
 def main(tag: str = "default", gate_params: dict | None = None) -> pd.DataFrame:
@@ -43,8 +36,11 @@ def main(tag: str = "default", gate_params: dict | None = None) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
+    tables = {"default": main("default")}
     params_path = ROOT / "results" / "gate_params.json"
-    gate = json.loads(params_path.read_text()) if params_path.exists() else None
-    t = main("tuned" if gate else "default", gate)
-    with pd.option_context("display.width", 200, "display.max_columns", 20):
-        print(t.round(4).to_string(index=False))
+    if params_path.exists():
+        tables["tuned"] = main("tuned", json.loads(params_path.read_text()))
+    with pd.option_context("display.width", 250, "display.max_columns", 30):
+        for tag, t in tables.items():
+            print(tag)
+            print(t.round(4).to_string(index=False))

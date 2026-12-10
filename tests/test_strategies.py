@@ -1,14 +1,11 @@
 """Инварианты стратегий: отсутствие подглядывания, сохранение капитала, издержки."""
-import json
 from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from basisgate.backtest import load_hourly, run
-from basisgate.calibration import AlphaCalibration
-from basisgate.config import ROOT
+from basisgate.backtest import load_calibration, load_hourly, run
 from basisgate.strategies import BUY_BASIS_SPREAD, SELL_BASIS_SPREAD, AsymmetricSpotEntity
 from fractal.core.base import Action
 from fractal.core.entities import UniswapV3SpotGlobalState
@@ -21,8 +18,7 @@ GATE = {"GATE_WINDOW_HOURS": 168, "GATE_EXIT": 0.0, "GATE_ENTER": 0.03, "GATE_MI
 
 @pytest.fixture(scope="module")
 def cal():
-    raw = json.loads((ROOT / "results" / "calibration.json").read_text())["BTC"]
-    return AlphaCalibration(**{k: v for k, v in raw.items() if k in AlphaCalibration.__dataclass_fields__})
+    return load_calibration("BTC")
 
 
 @pytest.fixture(scope="module")

@@ -1,4 +1,5 @@
 """Сборка наблюдений, прогон стратегий и метрики."""
+import json
 import math
 from datetime import datetime
 
@@ -9,13 +10,20 @@ from fractal.core.base import Observation
 from fractal.core.entities import AaveGlobalState, HyperliquidGlobalState, UniswapV3SpotGlobalState
 
 from basisgate.calibration import HL_MAX_LEVERAGE, AlphaCalibration
-from basisgate.config import PROCESSED_DIR
+from basisgate.config import PROCESSED_DIR, ROOT
 from basisgate.strategies import (
     AaveHoldStrategy, AaveParams, BandBasisStrategy, BasisParams, GatedBasisParams, GatedBasisStrategy,
 )
 
 INITIAL_BALANCE = 1_000_000.0
 STRATEGY_NAMES = ("basis", "static", "aave", "gated")
+
+
+def load_calibration(coin: str) -> AlphaCalibration:
+    """Калибровка из results/calibration.json (результат scripts/02_calibrate.py)."""
+    raw = json.loads((ROOT / "results" / "calibration.json").read_text())[coin]
+    fields = AlphaCalibration.__dataclass_fields__
+    return AlphaCalibration(**{k: v for k, v in raw.items() if k in fields})
 
 
 def load_hourly(coin: str) -> pd.DataFrame:

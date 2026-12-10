@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup data calibrate compare slide24 test all
+.PHONY: setup data calibrate tune compare slide24 test all
 
 setup:
 	uv venv --python 3.12 .venv
@@ -14,6 +14,10 @@ data:
 calibrate:
 	$(PY) scripts/02_calibrate.py
 
+# подбор гейта только на периоде подбора -> results/gate_grid.csv, gate_params.json
+tune:
+	$(PY) scripts/05_tune_gate.py
+
 # четыре стратегии на периодах подбора и проверки -> results/comparison_*.csv
 compare:
 	$(PY) scripts/03_compare.py
@@ -22,7 +26,7 @@ compare:
 slide24:
 	$(PY) scripts/04_slide24.py
 
-all: calibrate compare slide24
+all: calibrate tune compare slide24
 
 test:
 	$(PY) -m pytest -q -p no:cacheprovider

@@ -113,8 +113,9 @@ class GatedBasisParams(BasisParams):
     """Гейт по funding.
 
     Сигнал — превышение годовой доходности базиса над Aave:
-    g_t = (1 − α*) · f̄_t − r_t, где f̄_t — средний funding (годовых)
-    за ``GATE_WINDOW_HOURS`` часов строго до t, r_t — APY Aave.
+    g_t = (1 − α*) · f̄_t − w · r_t, где f̄_t — средний funding (годовых)
+    за ``GATE_WINDOW_HOURS`` часов строго до t, r_t — APY Aave,
+    w = ``GATE_AAVE_WEIGHT`` (1 — сравнение с Aave, 0 — только знак funding).
     Выход из базиса при g_t < ``GATE_EXIT``, возврат при g_t > ``GATE_ENTER``
     (гистерезис ``GATE_ENTER`` ≥ ``GATE_EXIT``); между переключениями не
     меньше ``GATE_MIN_HOLD_HOURS`` часов.
@@ -123,6 +124,7 @@ class GatedBasisParams(BasisParams):
     GATE_EXIT: float = 0.0
     GATE_ENTER: float = 0.03
     GATE_MIN_HOLD_HOURS: int = 24
+    GATE_AAVE_WEIGHT: float = 1.0
 
 
 class GatedBasisStrategy(BandBasisStrategy):
@@ -152,7 +154,7 @@ class GatedBasisStrategy(BandBasisStrategy):
             return None
         f_bar = sum(self._funding) / len(self._funding) * HOURS_PER_YEAR
         r = (1.0 + self.get_entity('AAVE').global_state.lending_rate) ** HOURS_PER_YEAR - 1.0
-        return (1.0 - self._target_alpha) * f_bar - r
+        return (1.0 - self._target_alpha) * f_bar - self._params.GATE_AAVE_WEIGHT * r
 
     def predict(self) -> list[ActionToTake]:
         g = self.gate_signal()
