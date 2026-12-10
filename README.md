@@ -5,7 +5,9 @@
 [fractal-defi](https://github.com/Logarithm-Labs/fractal-defi).
 
 - **Бейзлайн** — basis из работы Krestenko et al. (слайды `basis_pitch`): доля маржи α
-  подбирается по вероятности ликвидации, ребаланс при выходе α из коридора [α_L, α_U].
+  подбирается по вероятности ликвидации, ребаланс к α* при α < α_L. Верхней границы α_U
+  нет — по выводу источника (слайд 27) при издержках выше ~5 б.п. она исчезает; вариант
+  с α_U оставлен как проверка устойчивости.
 - **Гипотеза улучшения** — funding-гейт: когда скользящий funding (только по прошлым
   часам) падает ниже порога, позиция закрывается и капитал уходит в USDC на Aave;
   возврат — с гистерезисом. Выход из базиса дороже входа (38,9 против 19 б.п.).
@@ -13,21 +15,27 @@
   USDC в Aave. Параметры гейта подобраны на 07.2023–06.2025 и один раз проверены
   на 07.2025–11.2026.
 
-**Итог: гипотеза не подтвердилась.** Вне выборки гейт уступает исходному basis по
-обоим активам: эпизоды низкого funding слишком короткие, чтобы окупить цикл выхода
-и входа. Подробности — в отчёте `report/main.pdf`.
+**Итог.** Вне выборки гейт обгоняет бейзлайн (CAGR 6,0% против 5,2% для BTC,
+4,9% против 4,3% для ETH), но не за счёт выбора момента выхода: выигрыш даёт сброс
+доли маржи к α* при повторном входе. На коридоре с α_U тот же гейт проигрывает basis,
+а эпизоды низкого funding почти всегда короче, чем нужно для окупаемости цикла выхода
+и входа. Подробности — в отчёте [`report/main.pdf`](report/main.pdf).
 
 ## Воспроизведение
 
-Нужны Python 3.12, [uv](https://github.com/astral-sh/uv) и, для PDF,
-[tectonic](https://tectonic-typesetting.github.io) или XeLaTeX/pdfLaTeX.
+Нужны Python 3.12, [uv](https://github.com/astral-sh/uv) и, для PDF, pdfLaTeX с latexmk.
+Пакеты TeX Live: на Arch — `texlive-basic texlive-latex texlive-latexrecommended texlive-latexextra
+texlive-fontsrecommended texlive-langcyrillic texlive-binextra`; на Debian/Ubuntu —
+`texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended cm-super
+texlive-lang-cyrillic latexmk`. Используются T2A/babel-russian, cm-super, booktabs,
+caption, placeins, geometry, hyperref, amsmath.
 
 ```bash
 make setup    # .venv и зависимости; fractal-defi с фиксированного коммита
 make all      # калибровка, подбор гейта, сравнение, сверка со слайдом 24,
               # чувствительность, графики, числа для отчёта
 make test     # тесты
-make report   # report/main.pdf (по умолчанию tectonic; TEX="latexmk -xelatex" — иначе)
+make report   # report/main.pdf через latexmk -pdf (другой движок: LATEXCMD="...")
 ```
 
 Очищенные ряды лежат в `data/processed/`, поэтому `make all` не ходит в сеть.
