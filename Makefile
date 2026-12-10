@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup data calibrate tune compare slide24 test all
+.PHONY: setup data calibrate tune compare slide24 sensitivity test all
 
 setup:
 	uv venv --python 3.12 .venv
@@ -26,7 +26,11 @@ compare:
 slide24:
 	$(PY) scripts/04_slide24.py
 
-all: calibrate tune compare slide24
+# издержки ×0.5/×1/×2 для basis и гейта -> results/sensitivity_costs.csv
+sensitivity:
+	$(PY) scripts/06_sensitivity.py
+
+all: calibrate tune compare slide24 sensitivity
 
 test:
 	$(PY) -m pytest -q -p no:cacheprovider
