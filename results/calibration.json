@@ -1,0 +1,30 @@
+{
+  "BTC": {
+    "coin": "BTC",
+    "theta": 0.0125,
+    "sigma": 0.4817467576267625,
+    "sigma_stressed": 0.7226201364401438,
+    "mean_funding_apr": 0.18592398505950752,
+    "alpha_star": 0.12734975158027448,
+    "alpha_lower": 0.06233804655399717,
+    "alpha_upper": 0.1927886817041773,
+    "target_leverage": 6.852390661081529,
+    "min_leverage": 4.187026495333581,
+    "max_leverage": 15.041567794938853,
+    "alpha_star_slide17": 0.127
+  },
+  "ETH": {
+    "coin": "ETH",
+    "theta": 0.02,
+    "sigma": 0.6344892081627191,
+    "sigma_stressed": 0.9517338122440787,
+    "mean_funding_apr": 0.17987638659097127,
+    "alpha_star": 0.1668783977327931,
+    "alpha_lower": 0.08440373367515347,
+    "alpha_upper": 0.23451744084039663,
+    "target_leverage": 4.99238735262312,
+    "min_leverage": 3.2640751852676098,
+    "max_leverage": 10.847817110185222,
+    "alpha_star_slide17": 0.176
+  }
+}
