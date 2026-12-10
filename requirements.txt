@@ -1,0 +1,6 @@
+# fractal-defi зафиксирован на коммите v1.4.0 (2026-12-03)
+fractal-defi @ git+https://github.com/Logarithm-Labs/fractal-defi@5a2812054f9fba669c6c829f9d8b4b9ed7cc0586
+pandas==3.1.2
+numpy==2.5.5
+requests==2.34.2
+matplotlib==3.11.2

@@ -1,0 +1,18 @@
+# окружение и локальная копия библиотеки (ставится из requirements.txt)
+.venv/
+vendor/
+__pycache__/
+*.pyc
+
+# сырой кэш загрузчиков (воспроизводится make data)
+data/raw/
+
+# служебные файлы LaTeX
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.synctex.gz
+
+# материалы курса (PDF преподавателя) не публикуем
+materials/
