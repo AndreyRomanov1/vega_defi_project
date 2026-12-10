@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup data calibrate compare test all
+.PHONY: setup data calibrate compare slide24 test all
 
 setup:
 	uv venv --python 3.12 .venv
@@ -18,7 +18,11 @@ calibrate:
 compare:
 	$(PY) scripts/03_compare.py
 
-all: calibrate compare
+# сверка исходного basis с basis_pitch, слайд 24 -> results/slide24_check.json
+slide24:
+	$(PY) scripts/04_slide24.py
+
+all: calibrate compare slide24
 
 test:
 	$(PY) -m pytest -q -p no:cacheprovider

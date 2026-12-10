@@ -70,6 +70,8 @@ class BandBasisStrategy(BasisTradingStrategy):
             buy_fee=BUY_BASIS_SPREAD * k, sell_fee=SELL_BASIS_SPREAD * k)))
         self.n_rebalances = 0
         self.n_liquidations = 0
+        self.n_lower = 0  # α < α_L (цена выросла): продаём базис
+        self.n_upper = 0  # α > α_U (цена упала): докупаем базис
         super().set_up()
 
     def predict(self) -> list[ActionToTake]:
@@ -80,6 +82,10 @@ class BandBasisStrategy(BasisTradingStrategy):
             self.n_rebalances += 1
             if hedge.balance == 0:
                 self.n_liquidations += 1
+            elif hedge.leverage > self._params.MAX_LEVERAGE:
+                self.n_lower += 1
+            else:
+                self.n_upper += 1
         return actions
 
 

@@ -105,6 +105,8 @@ def compute_metrics(strategy, result, df: pd.DataFrame) -> dict:
         "turnover": float(lib.turnover),
         "rebalances": getattr(strategy, "n_rebalances", 0),
         "liquidations": getattr(strategy, "n_liquidations", 0),
+        "rebalances_lower": getattr(strategy, "n_lower", 0),
+        "rebalances_upper": getattr(strategy, "n_upper", 0),
         "switches": getattr(strategy, "n_switches", 0),
     }
     if "HEDGE_balance" in df:
