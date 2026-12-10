@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup data calibrate compare all
+.PHONY: setup data calibrate compare test all
 
 setup:
 	uv venv --python 3.12 .venv
@@ -19,3 +19,6 @@ compare:
 	$(PY) scripts/03_compare.py
 
 all: calibrate compare
+
+test:
+	$(PY) -m pytest -q -p no:cacheprovider
