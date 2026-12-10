@@ -16,3 +16,5 @@ report/*.synctex.gz
 
 # материалы курса (PDF преподавателя) не публикуем
 materials/
+report/*.fls
+report/*.fdb_latexmk

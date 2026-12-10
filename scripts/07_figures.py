@@ -30,7 +30,7 @@ PERIODS = {"IS": (IS_START, IS_END), "OOS": (OOS_START, OOS_END)}
 # поэтому у линий разные стили и есть легенда)
 COLORS = {"basis": "#2a78d6", "static": "#eb6834", "aave": "#1baf7a", "gated": "#eda100"}
 STYLES = {"basis": "-", "static": "--", "aave": ":", "gated": "-."}
-LABELS = {"basis": "basis (α-коридор)", "static": "статичное плечо", "aave": "Aave USDC", "gated": "basis + гейт"}
+LABELS = {"basis": "basis (бейзлайн)", "static": "статичное плечо", "aave": "Aave USDC", "gated": "basis + гейт"}
 PERIOD_COLORS = {"IS": "#2a78d6", "OOS": "#eb6834"}
 PERIOD_LABELS = {"IS": "подбор", "OOS": "проверка"}
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
@@ -57,7 +57,7 @@ def save(fig, name: str) -> None:
 
 
 def equity_curves(runs: dict) -> None:
-    fig, axes = plt.subplots(2, 2, figsize=(6.6, 3.9), sharey="row")
+    fig, axes = plt.subplots(2, 2, figsize=(6.6, 3.1), sharey="row")
     for i, coin in enumerate(COINS):
         for j, period in enumerate(PERIODS):
             ax = axes[i, j]
@@ -87,7 +87,7 @@ def gate_signal(data: pd.DataFrame, alpha: float, window: int, weight: float = 1
 
 
 def funding_vs_aave(runs: dict, gate: dict) -> None:
-    fig, axes = plt.subplots(2, 1, figsize=(6.6, 3.6), sharex=True)
+    fig, axes = plt.subplots(2, 1, figsize=(6.6, 2.8), sharex=True)
     for ax, coin in zip(axes, COINS):
         data = load_hourly(coin)
         alpha = 1 / (1 + load_calibration(coin).target_leverage)
@@ -140,7 +140,7 @@ def low_funding_episodes(gate: dict) -> pd.DataFrame:
 
 
 def episodes_plot(ep: pd.DataFrame) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.7), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.25), sharey=True)
     t = np.logspace(np.log10(0.04), np.log10(400), 200)
     for ax, coin in zip(axes, COINS):
         sub = ep[ep.coin == coin]
@@ -164,7 +164,7 @@ def episodes_plot(ep: pd.DataFrame) -> None:
 
 def sensitivity_plot() -> None:
     sens = pd.read_csv(ROOT / "results" / "sensitivity_costs.csv")
-    fig, axes = plt.subplots(1, 4, figsize=(6.6, 2.1), sharey=True)
+    fig, axes = plt.subplots(1, 4, figsize=(6.6, 1.8), sharey=True)
     for ax, (coin, period) in zip(axes, [(c, p) for c in COINS for p in PERIODS]):
         s = sens[(sens.coin == coin) & (sens.period == period)]
         x = np.arange(3)

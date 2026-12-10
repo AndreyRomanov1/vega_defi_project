@@ -17,6 +17,9 @@ from basisgate.strategies import (
 
 INITIAL_BALANCE = 1_000_000.0
 STRATEGY_NAMES = ("basis", "static", "aave", "gated")
+# проверка устойчивости: basis и гейт (те же параметры) с верхней границей α_U;
+# их сравнение отделяет эффект выбора момента выхода от сброса α при повторном входе
+ROBUSTNESS_NAMES = ("basis_upper", "gated_upper")
 
 
 def load_calibration(coin: str) -> AlphaCalibration:
@@ -56,9 +59,14 @@ def make_strategy(name: str, coin: str, cal: AlphaCalibration, cost_multiplier: 
         HL_MAX_LEVERAGE=HL_MAX_LEVERAGE[coin],
         COST_MULTIPLIER=cost_multiplier,
     )
-    band = dict(MIN_LEVERAGE=cal.min_leverage, MAX_LEVERAGE=cal.max_leverage)
+    # Рецепт basis_pitch (слайд 27): при издержках выше ~5 б.п. верхняя граница α_U
+    # исчезает, остаётся только нижняя α_L (по плечу — только верхний триггер)
+    band = dict(MIN_LEVERAGE=0.0, MAX_LEVERAGE=cal.max_leverage)
     if name == "basis":
         return BandBasisStrategy(params=BasisParams(**common, **band))
+    if name == "basis_upper":
+        return BandBasisStrategy(params=BasisParams(**common, MIN_LEVERAGE=cal.min_leverage,
+                                                    MAX_LEVERAGE=cal.max_leverage))
     if name == "static":
         # без ребалансировки: коридор по плечу [0, ∞), переоткрытие только после ликвидации
         return BandBasisStrategy(params=BasisParams(**common, MIN_LEVERAGE=0.0, MAX_LEVERAGE=math.inf))
@@ -66,6 +74,9 @@ def make_strategy(name: str, coin: str, cal: AlphaCalibration, cost_multiplier: 
         return AaveHoldStrategy(params=AaveParams(INITIAL_BALANCE=INITIAL_BALANCE))
     if name == "gated":
         return GatedBasisStrategy(params=GatedBasisParams(**common, **band, **(gate or {})))
+    if name == "gated_upper":
+        return GatedBasisStrategy(params=GatedBasisParams(**common, MIN_LEVERAGE=cal.min_leverage,
+                                                          MAX_LEVERAGE=cal.max_leverage, **(gate or {})))
     raise ValueError(name)
 
 
@@ -124,7 +135,11 @@ def compute_metrics(strategy, result, df: pd.DataFrame) -> dict:
         out["funding_income"] = float((-size * df["price"] * df["funding_rate"]).sum())
         in_basis = df["SPOT_amount"] > 0
         out["time_in_basis"] = float(in_basis.mean())
+        # средняя доля маржи α за часы в базисе: чем выше, тем больше капитала простаивает
+        alpha = df["HEDGE_balance"] / (df["HEDGE_balance"] + df["SPOT_balance"])
+        out["alpha_mean"] = float(alpha[in_basis].mean())
     else:
         out["funding_income"] = 0.0
         out["time_in_basis"] = 0.0
+        out["alpha_mean"] = float("nan")
     return out

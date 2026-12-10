@@ -1,6 +1,6 @@
 PY := .venv/bin/python
-# движок LaTeX: tectonic или, например, make report TEX="latexmk -xelatex"
-TEX ?= tectonic
+# движок LaTeX: pdfLaTeX через latexmk (пакеты TeX Live — см. README)
+LATEXCMD ?= latexmk -pdf -interaction=nonstopmode -halt-on-error
 
 .PHONY: setup data calibrate tune compare slide24 sensitivity figures report-inputs report test all
 
@@ -41,7 +41,7 @@ report-inputs:
 	$(PY) scripts/08_report_inputs.py
 
 report: report-inputs
-	cd report && $(TEX) main.tex
+	cd report && $(LATEXCMD) main.tex
 
 all: calibrate tune compare slide24 sensitivity figures report-inputs
 

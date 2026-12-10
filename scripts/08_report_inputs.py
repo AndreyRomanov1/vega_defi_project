@@ -16,7 +16,7 @@ from basisgate.config import COINS, PROCESSED_DIR, ROOT  # noqa: E402
 RES = ROOT / "results"
 OUT = ROOT / "report" / "generated"
 STRAT_TEX = {"basis": "basis (бейзлайн)", "static": "статичное плечо", "aave": "Aave USDC",
-             "gated": "basis + гейт"}
+             "gated": "basis + гейт", "basis_upper": "\\textit{basis с $\\alpha_U$}"}
 PERIOD_TEX = {"IS": "подбор", "OOS": "проверка"}
 
 
@@ -76,6 +76,9 @@ def main() -> None:
         n[f"{k}-switches"] = str(int(r.switches))
         n[f"{k}-rebalances"] = str(int(r.rebalances))
         n[f"{k}-out"] = pct(1 - r.time_in_basis, 0)
+        n[f"{k}-funding"] = num(r.funding_income / 1000, 0)
+        if not pd.isna(r.alpha_mean):
+            n[f"{k}-alpha"] = num(r.alpha_mean, 2)
     for _, r in default[default.strategy == "gated"].iterrows():
         k = f"{r.coin}-{r.period}-gated-default"
         n[f"{k}-cagr"] = pct(r.cagr)
@@ -85,13 +88,15 @@ def main() -> None:
     rows = []
     for coin in COINS:
         for period in ("IS", "OOS"):
-            for i, s in enumerate(("basis", "static", "aave", "gated")):
+            for i, s in enumerate(("basis", "gated", "static", "aave", "basis_upper")):
                 r = tuned[(tuned.coin == coin) & (tuned.period == period) & (tuned.strategy == s)].iloc[0]
                 sharpe = "---" if s == "aave" or pd.isna(r.sharpe_ex_aave) else num(r.sharpe_ex_aave, 1)
                 events = f"{int(r.rebalances)}/{int(r.liquidations)}/{int(r.switches)}" if s != "aave" else "---"
                 head = f"{coin}, {PERIOD_TEX[period]}" if i == 0 else ""
+                alpha = "---" if pd.isna(r.alpha_mean) else num(r.alpha_mean, 2)
                 rows.append(f"{head} & {STRAT_TEX[s]} & {pct(r.cagr)} & {sharpe} & {pct(r.max_dd, 2)} & "
-                            f"{num(r.fees / 1000, 1)} & {num(r.turnover, 1)} & {events} & {pct(r.time_in_basis, 0)} \\\\")
+                            f"{num(r.fees / 1000, 1)} & {num(r.turnover, 1)} & {events} & {pct(r.time_in_basis, 0)} & "
+                            f"{alpha} \\\\")
             rows.append("\\midrule" if (coin, period) != (COINS[-1], "OOS") else "")
     (OUT / "table_main.tex").write_text("\n".join(rows) + "\n")
 
@@ -118,10 +123,10 @@ def main() -> None:
     for window, label in (("mid_year", "07.2024--07.2025"), ("calendar_2024", "2024 (календарный)")):
         for coin in COINS:
             r = s24[window][coin]
-            b, nu = r["basis"], r["basis_no_upper"]
+            b, u = r["basis"], r["basis_upper"]
             rows.append(f"{label if coin == COINS[0] else ''} & {coin} & {pct(r['funding_apr_test'])} & "
-                        f"{pct(b['apy_linear'])} & {b['rebalances']} ({b['rebalances_lower']}+{b['rebalances_upper']}) & "
-                        f"{pct(nu['apy_linear'])} & {nu['rebalances']} & "
+                        f"{pct(b['apy_linear'])} & {b['rebalances']} & "
+                        f"{pct(u['apy_linear'])} & {u['rebalances']} ({u['rebalances_lower']}+{u['rebalances_upper']}) & "
                         f"{pct(r['slide24']['apy'], 2)} & {r['slide24']['rebalances'].replace('-', '--')} \\\\")
     (OUT / "table_slide24.tex").write_text("\n".join(rows) + "\n")
     for window in s24:

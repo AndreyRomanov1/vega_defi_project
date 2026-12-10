@@ -5,13 +5,11 @@
 (см. WINDOWS). Правило калибровки то же, что в основном эксперименте;
 ничего не подгоняется под слайд.
 
-Дополнительно — диагностический вариант без верхней границы α_U (по выводу
-слайда 27 при издержках выше ~5 б.п. верхняя граница исчезает), чтобы
-объяснить разницу в числе ребалансов. Это не новый бейзлайн.
+Основной basis — без верхней границы α_U (рецепт слайда 27 при наших издержках);
+вариант с α_U — проверка устойчивости.
 """
 import json
 import sys
-from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -41,8 +39,8 @@ def check_window(cal_start, test_start, test_end) -> dict:
         cal = calibrate(coin, cal_data["price"], cal_data["funding_rate"])
         res = {"slide24": SLIDE24[coin], "alpha_star": cal.alpha_star,
                "alpha_lower": cal.alpha_lower, "alpha_upper": cal.alpha_upper}
-        for label, c in [("basis", cal), ("basis_no_upper", replace(cal, alpha_upper=1.0 - 1e-12))]:
-            strategy, result, df = run("basis", coin, c, test_start, test_end, data=data)
+        for label in ("basis", "basis_upper"):
+            strategy, result, df = run(label, coin, cal, test_start, test_end, data=data)
             m = compute_metrics(strategy, result, df)
             years = (df.index[-1] - df.index[0]).total_seconds() / (365 * 24 * 3600)
             m["apy_linear"] = (df["net_balance"].iloc[-1] / df["net_balance"].iloc[0] - 1) / years
@@ -56,7 +54,7 @@ def check_window(cal_start, test_start, test_end) -> dict:
                                 if not isinstance(v, dict)}),
               {lab: {k: round(res[lab][k], 4) for k in ("apy_linear", "cagr", "rebalances",
                                                         "rebalances_lower", "rebalances_upper", "max_dd")}
-               for lab in ("basis", "basis_no_upper")})
+               for lab in ("basis", "basis_upper")})
     return out
 
 

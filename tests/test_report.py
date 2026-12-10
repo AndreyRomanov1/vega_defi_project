@@ -16,7 +16,7 @@ def test_all_number_keys_defined():
 
 def test_inputs_and_figures_exist():
     tex = (REPORT / "main.tex").read_text()
-    for path in re.findall(r"\\input\{([^}]+)\}", tex):
+    for path in re.findall(r"\\(?:input|inputrows)\{([^}]+)\}", tex):
         assert (REPORT / path).exists(), path
     for path in re.findall(r"\\includegraphics(?:\[[^]]*\])?\{([^}]+)\}", tex):
         assert (REPORT / path).exists(), path
