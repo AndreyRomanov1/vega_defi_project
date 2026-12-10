@@ -1,0 +1,51 @@
+{
+  "built_at": "2026-12-10T21:11:38+00:00",
+  "period": "2023-06-08 .. 2026-12-01 (правая граница не включена)",
+  "files": {
+    "BTC_1h.csv": "b4707830edec900ad689f7d508618e74c0af155c7a4be5bbb855476468db4581",
+    "ETH_1h.csv": "d797fb428d2c95b03d133f60a4665178d261fd38b4b397b2dc3da36b8b0ccaf2",
+    "aave_usdc_arbitrum_daily.csv": "7974703b4dbc1a9306c70449543e02478e50d7482746e83c522c5c46cbd0cd6c"
+  },
+  "aave": {
+    "source": "DefiLlama yields.llama.fi/chart/d9fa8e14-0447-4207-9ae8-7810199dfa1f (Aave V3 USDC, Arbitrum), daily APY",
+    "missing_days_filled": 21,
+    "warmup_days_backfilled": 21,
+    "lag": "APY за день D применяется к часам дня D+1"
+  },
+  "BTC": {
+    "price": {
+      "source": "Binance spot /api/v3/klines 1h, open",
+      "missing_hours_ffilled": 0
+    },
+    "funding": {
+      "source": "Hyperliquid /info fundingHistory",
+      "missing_hours_zero_filled": 3
+    },
+    "rows": 30528,
+    "hl_4h_vs_binance_spot": {
+      "window": "2024-08-29 .. 2026-11-30",
+      "n_bars": 4940,
+      "median_abs_bps": 4.04,
+      "mean_abs_bps": 4.14,
+      "p99_abs_bps": 12.02
+    }
+  },
+  "ETH": {
+    "price": {
+      "source": "Binance spot /api/v3/klines 1h, open",
+      "missing_hours_ffilled": 0
+    },
+    "funding": {
+      "source": "Hyperliquid /info fundingHistory",
+      "missing_hours_zero_filled": 3
+    },
+    "rows": 30528,
+    "hl_4h_vs_binance_spot": {
+      "window": "2024-08-29 .. 2026-11-30",
+      "n_bars": 4940,
+      "median_abs_bps": 4.25,
+      "mean_abs_bps": 4.4,
+      "p99_abs_bps": 12.85
+    }
+  }
+}
