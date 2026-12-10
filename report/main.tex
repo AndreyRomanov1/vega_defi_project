@@ -1,0 +1,327 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T2A]{fontenc}
+  \usepackage[utf8]{inputenc}
+\else
+  \usepackage{fontspec}
+  \setmainfont{cmunrm.otf}[BoldFont=cmunbx.otf, ItalicFont=cmunti.otf, BoldItalicFont=cmunbi.otf]
+\fi
+\usepackage[russian]{babel}
+\usepackage[a4paper,margin=1.8cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlength{\parskip}{2pt}
+\setlength{\textfloatsep}{8pt}
+
+% все результаты берутся из report/generated (scripts/08_report_inputs.py)
+\input{generated/numbers.tex}
+\newcommand{\num}[1]{\ifcsname num@#1\endcsname\csname num@#1\endcsname\else\PackageError{numbers}{Unknown key #1}{}\fi}
+
+\title{\vspace{-1.2cm}Spot--perp basis на Hyperliquid с funding-гейтом:\\бэктест на fractal-defi}
+\author{Итоговый проект курса по DeFi}
+\date{Декабрь 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{abstract}
+\noindent Проверяется гипотеза улучшения стратегии spot--perp basis из работы
+Krestenko et al.~[1,2]: выходить из базиса в USDC на Aave, когда скользящий funding
+Hyperliquid падает ниже порога, и возвращаться с гистерезисом, учитывая, что выход
+из базиса дороже входа. Бейзлайн~--- коридор по доле маржи $\alpha$ с калибровкой по
+вероятности ликвидации. Параметры гейта подобраны на 07.2023--06.2025 и один раз
+проверены на 07.2025--11.2026 для BTC и ETH. \textbf{Результат отрицательный}: лучший
+по выборке гейт вне выборки уступает исходному basis (CAGR \num{BTC-OOS-gated-cagr}\%
+против \num{BTC-OOS-basis-cagr}\% для BTC и \num{ETH-OOS-gated-cagr}\% против
+\num{ETH-OOS-basis-cagr}\% для ETH). Причина видна по данным: эпизоды низкого
+funding почти всегда короче, чем нужно, чтобы окупить цикл выход\,+\,вход.
+\end{abstract}
+
+\section{Постановка задачи}
+Стратегия держит длинную спот-позицию и равный по размеру шорт бессрочного фьючерса
+(perp) на Hyperliquid. Портфель дельта-нейтрален, доход~--- funding, который лонги
+perp платят шортам при $f_t>p_t$ [1,9,10]. Цель~--- максимизировать доходность на
+капитал $D$ в USDC при ограничении на вероятность ликвидации шорта. Инструменты: BTC и
+ETH (perp Hyperliquid; спот~--- через DEX, в модели~--- по цене Binance spot),
+безрисковая альтернатива~--- депозит USDC в Aave V3 на Arbitrum. Источник
+доходности~--- премия за кредитное плечо, которую получает шорт perp; основной риск~---
+ликвидация шорта при росте цены и издержки ребалансировки.
+
+\textbf{Гипотеза.} Funding нестационарен: в периоды низкого или отрицательного funding
+базис приносит меньше депозита в Aave. Гейт, который выходит из базиса в такие
+периоды, должен повысить доходность, если эпизоды низкого funding достаточно длинные,
+чтобы окупить асимметричные издержки выхода (продажа базиса) и повторного входа.
+
+\section{Формальное описание}
+\textbf{Портфель} [2, слайды 12--14]. Доля $\alpha$ капитала~--- маржа perp, $(1-\alpha)D$~---
+спот, $Q=(1-\alpha)D/p_0$, шорт $H=-Q$. Плечо хедж-ноги
+$L_t=|H|p_t/V^F_t=(1-\alpha_t)/\alpha_t$. Ликвидация (изолированная маржа,
+$\theta=1/(2L_{\max})$) наступает при $p_t/p_0\ge z(\alpha)=1/\big((1+\theta)(1-\alpha)\big)$.
+Для GBM с волатильностью $\sigma$ и $\nu=\mu/\sigma^2-\tfrac12$ вероятность ликвидации
+за горизонт $h$~--- вероятность первого достижения барьера [2, слайд 15; 11]:
+\[
+\Pi_{\rm liq}(\alpha;h)=\tfrac12\operatorname{erfc}\!\Big(\tfrac{\ln z}{\sigma\sqrt{2h}}-\tfrac{\nu\sigma\sqrt h}{\sqrt2}\Big)
++\tfrac12 z^{2\nu}\operatorname{erfc}\!\Big(\tfrac{\ln z}{\sigma\sqrt{2h}}+\tfrac{\nu\sigma\sqrt h}{\sqrt2}\Big).
+\]
+\textbf{Бейзлайн} (basis, [2, слайды 16--22]). Целевая доля маржи
+$\alpha^*=\inf\{\alpha:\Pi_{\rm liq}(\alpha;h)\le\varepsilon\}$, нижняя граница коридора
+$\alpha_L$: $\Pi_{\rm liq}(\alpha_L;h_{\rm liq})=\varepsilon_{\rm liq}$, верхняя
+$\alpha_U=\alpha^*+K_{\rm reb}/(D\tilde\kappa_h)$. При $\alpha_t\notin[\alpha_L,\alpha_U]$ позиция
+ребалансируется к $\alpha^*$; после ликвидации~--- переоткрывается. В fractal это
+коридор по плечу $[L(\alpha_U),L(\alpha_L)]$ с целью $L(\alpha^*)$.
+
+\textbf{Гейт} (улучшение). Сигнал на часе $t$ использует только funding до часа $t$, не включая его:
+\[
+g_t=(1-\alpha^*)\,\bar f_t-w\,r_t,\qquad \bar f_t=\frac{8760}{W}\sum_{k=1}^{W}f_{t-k},
+\]
+где $f$~--- часовой funding, $r_t$~--- APY Aave (с лагом в сутки), $w\in\{0,1\}$. Выход из
+базиса (продать спот, закрыть шорт, всё в Aave) при $g_t<\tau_{\rm out}$, возврат при
+$g_t>\tau_{\rm in}\ge\tau_{\rm out}$, между переключениями не меньше $T_{\min}$ часов.
+Внутри базиса работает тот же коридор, что и в бейзлайне.
+
+\textbf{Издержки} асимметричны: вход в базис (купить спот, открыть шорт) стоит
+$c_{\rm buy}=19$~б.п., выход~--- $c_{\rm sell}=38{,}9$~б.п. от нотионала спот-ноги плюс
+taker-комиссия Hyperliquid $4{,}5$~б.п. на perp-ногу. Цикл выход\,+\,вход стоит
+$C=(1-\alpha^*)(c_{\rm sell}+c_{\rm buy}+2\cdot 4{,}5\text{ б.п.})$: \num{BTC-cycle-cost}\%
+капитала для BTC и \num{ETH-cycle-cost}\% для ETH. Выход на эпизод длиной $T$ с
+преимуществом Aave $\Delta=r-(1-\alpha^*)f$ окупается, только если $\Delta\,T>C$.
+При $\Delta=3\%$ годовых это больше двух месяцев.
+
+\section{Данные}
+Только бесплатные источники без ключей, часовая сетка \num{data-period}
+(\num{BTC-rows} часов на актив), сборка~--- \texttt{make data}, sha256 и детали очистки~---
+в \texttt{data/processed/manifest.json}.
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{Funding Hyperliquid} (\texttt{/info fundingHistory}, загрузчик fractal). Часовой
+с 2023-06-08 (раньше шаг 8~ч); \num{BTC-funding-missing} пропущенных часа считаются часами
+без платежа. Отрезок до 2023-07-01~--- прогрев скользящих окон.
+\item \textbf{Цены}~--- open часового бара Binance spot (BTCUSDT, ETHUSDT). Часовые свечи perp
+Hyperliquid доступны только за последние 5000 баров, поэтому цена Binance используется для
+обеих ног. Сверка с 4h-свечами perp Hyperliquid на пересечении \num{BTC-hl-div-window}:
+медиана $|\Delta|$ \num{BTC-hl-div-median}~б.п. (BTC) и \num{ETH-hl-div-median}~б.п. (ETH),
+99-й перцентиль \num{BTC-hl-div-p99} и \num{ETH-hl-div-p99}~б.п.
+Штатный загрузчик fractal возвращает close бара с меткой его открытия (сдвиг на час
+вперёд), поэтому берётся open.
+\item \textbf{Aave V3 USDC, Arbitrum}~--- дневной APY из DefiLlama (\texttt{yields.llama.fi}):
+загрузчик Aave в fractal отдаёт только последний год, а DefiLlama-загрузчик требует платный
+ключ. Ставка за день $D$ применяется к часам дня $D+1$; история пула начинается 2023-06-28,
+\num{aave-warmup-days} день прогрева заполнен первым значением.
+\end{itemize}
+\textbf{Разбиение.} Подбор (IS): 2023-07-01--2025-07-01; проверка (OOS): 2025-07-01--2026-12-01.
+В [2] правило замораживалось на 2023--2024. Мы сдвигаем границу на середину 2025 года: на
+2023--2024 funding почти всё время высокий (рис.~\ref{fig:funding}), гейт там почти не
+срабатывает, и его параметры нельзя откалибровать. Проверочный отрезок включает затяжной
+режим низкого funding (12.2025--05.2026), на котором гипотеза имеет шанс сработать.
+
+\section{Бейзлайн и улучшение}
+За бейзлайн взят basis из [2] с коридором $[\alpha_L,\alpha_U]$; сравнение также
+со статичным плечом без ребалансировки и с депозитом в Aave, как требует условие.
+Сверка исходного basis с [2, слайд 24] приведена в табл.~\ref{tab:s24}. Даты на слайде не
+указаны, поэтому проверены два прочтения <<2023--2024 $\to$ 2024--2025>>. При календарном
+2024 годе APY близки к слайду (\num{s24-calendar_2024-BTC-apy}\% и
+\num{s24-calendar_2024-ETH-apy}\% против 20,77\% и 18,25\%): доходность определяется
+средним funding окна. Ребалансов у нас на порядок больше. Причина~--- верхняя граница
+$\alpha_U$: без неё их число совпадает со слайдом по порядку величины. Это согласуется с
+выводом [2, слайд 27]: при издержках выше $\sim$5~б.п. верхняя граница исчезает. Под слайд
+мы не подгоняем и оставляем $\alpha_U$ по формуле (допущения~--- в разделе~\ref{sec:calib}).
+
+\begin{table}[h]
+\centering\small
+\caption{Исходный basis против [2, слайд 24]: APY линейный, \%; ребалансы (нижняя+верхняя граница).}
+\label{tab:s24}
+\begin{tabular}{llrrrrrrr}
+\toprule
+& & & \multicolumn{2}{c}{basis} & \multicolumn{2}{c}{без $\alpha_U$} & \multicolumn{2}{c}{слайд 24}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Окно проверки & Актив & funding, \% & APY & ребал. & APY & ребал. & APY & ребал.\\
+\midrule
+\input{generated/table_slide24.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Калибровка}\label{sec:calib}
+\textbf{Доля маржи.} $\sigma$~--- по часовым лог-доходностям только периода подбора,
+стресс $\times1{,}5$, $\mu=0$, $\varepsilon=10^{-3}$, $\theta=1/(2L_{\max})$ с $L_{\max}=40$ (BTC) и
+25 (ETH), как в [2]. Горизонт $h$ для $\alpha^*$ на слайде 17 не указан; принят
+$h=1$~день~--- при нём табличные $\alpha^*$ воспроизводятся (для BTC точно).
+Для $\alpha_L$: $h_{\rm liq}=3$~ч, $\varepsilon_{\rm liq}=10^{-4}$ [2, слайд 21].
+Для $\alpha_U$~--- \emph{наше допущение}: $K_{\rm reb}=10$~б.п. капитала (буфер исполнения
+[2, слайд 25]), $h=30$~дней, $\tilde\kappa_h$~--- средний funding периода подбора
+(\num{BTC-funding-is}\% и \num{ETH-funding-is}\% годовых).
+
+\begin{center}\small
+\begin{tabular}{lrrrrrrc}
+\toprule
+Актив & $\sigma$ & $\sigma\times1{,}5$ & $\alpha^*$ & $\alpha^*$ (слайд 17) & $\alpha_L$ & $\alpha_U$ & $L$: цель $[\min,\max]$\\
+\midrule
+BTC & \num{BTC-sigma} & \num{BTC-sigma_stressed} & \num{BTC-alpha_star} & \num{BTC-alpha_star_slide17} & \num{BTC-alpha_lower} & \num{BTC-alpha_upper} & \num{BTC-target_leverage} [\num{BTC-min_leverage}; \num{BTC-max_leverage}]\\
+ETH & \num{ETH-sigma} & \num{ETH-sigma_stressed} & \num{ETH-alpha_star} & \num{ETH-alpha_star_slide17} & \num{ETH-alpha_lower} & \num{ETH-alpha_upper} & \num{ETH-target_leverage} [\num{ETH-min_leverage}; \num{ETH-max_leverage}]\\
+\bottomrule
+\end{tabular}
+\end{center}
+BTC совпадает со слайдом. Для ETH разница~--- от окна оценки $\sigma$: на последних 180 днях
+периода подбора (длина окна слайда) $\sigma=\num{ETH-sigma_180d}$ и $\alpha^*=\num{ETH-alpha_star_180d}$;
+табличному \num{ETH-alpha_star_slide17} соответствует $\sigma\approx\num{ETH-sigma_implied_by_slide17}$, т.\,е.
+другое 180-дневное окно. Калибровка одна и та же для basis и для basis с гейтом.
+
+\textbf{Гейт.} Сетка из \num{grid-size} комбинаций: окно $W\in\{7,14,21,30\}$ дней,
+$T_{\min}\in\{1,7,14,30,60\}$ дней, уровень выхода~--- Aave, Aave$-2$\%, Aave$-4$\% ($w=1$)
+или <<только отрицательный funding>> ($w=0,\tau_{\rm out}=0$), гистерезис 2 или 5~п.п.
+\emph{Критерий зафиксирован до прогона на проверке}: один набор для BTC и ETH с максимальным
+средним CAGR на периоде подбора; при равенстве~--- меньше переключений, затем меньшее $T_{\min}$
+(последнее правило добавлено после просмотра сетки на подборе из-за точных ничьих, но до
+проверки). Выбрано: $W=\num{gate-window-days}$~дней, $T_{\min}=\num{gate-hold-days}$~день,
+выход при отрицательном funding ($w=\num{gate-aave-weight}$, $\tau_{\rm out}=\num{gate-exit}\%$),
+возврат при $(1-\alpha^*)\bar f>\num{gate-enter}\%$. Все пять лучших наборов используют уровень
+<<\num{top5-levels}>>: выход при funding ниже Aave на подборе не окупается. Средний CAGR
+выбранного гейта на подборе \num{gate-is-cagr-mean}\% против \num{basis-is-cagr-mean}\% у basis;
+basis обгоняют \num{BTC-grid-beats-basis} из \num{grid-size} наборов для BTC и
+\num{ETH-grid-beats-basis} для ETH.
+
+\section{Протокол бэктеста}
+Бэктест на fractal-defi v1.4.0 (коммит \texttt{5a28120}) [4]: perp~--- \texttt{HyperliquidEntity}
+(изолированная маржа, MMR $=1/(2L_{\max})$, funding каждый час, ликвидация при
+балансе $\le$ MM), спот~--- наследник \texttt{UniswapV3SpotEntity} с разными комиссиями на
+покупку и продажу, Aave~--- \texttt{AaveEntity} (депозит без займа). Логика коридора~---
+\texttt{BasisTradingStrategy} библиотеки. Шаг~--- 1~час: обновление состояний (funding,
+проценты, проверка ликвидации), затем решение стратегии и исполнение по той же цене open
+часа $t$; гейт при этом видит funding только до часа $t-1$. Капитал \$1~млн, каждый период стартует с нуля (вход в базис оплачивается).
+Издержки: спред между ногами~--- медианный $|$спред$|$ живого vault из [2, слайд 25]
+(19 и 38,9~б.п.; это \emph{не наш замер}), taker-комиссия Hyperliquid 4,5~б.п.; газ
+Arbitrum пренебрежимо мал и не учитывается; чувствительность~--- издержки $\times0{,}5$ и $\times2$.
+\emph{Статичное плечо}: вход с $\alpha^*$ без ребалансировки; после ликвидации позиция
+переоткрывается с $\alpha^*$ (иначе бейзлайн превращается в голый лонг).
+Метрики: CAGR; Sharpe~--- по дневным доходностям сверх ставки Aave, $\times\sqrt{365}$;
+максимальная просадка по часовому NAV; уплаченные издержки и оборот (из журнала исполнений
+fractal); число ребалансов, ликвидаций и переключений гейта.
+Корректность проверена тестами (\texttt{make test}): формула $\Pi_{\rm liq}$ против
+Монте-Карло GBM с поправкой броуновского моста; решение гейта на часе $t$ не меняется при
+подмене funding часа $t$ и последующих (тест падает при намеренной утечке); на шаге
+переключения изменение NAV равно издержкам плюс funding и проценты; дельта-нейтральность и
+целостность данных.
+
+\section{Результаты}
+\begin{table}[h]
+\centering\small
+\caption{Сравнение стратегий. Гейт~--- с параметрами, выбранными на периоде подбора.
+Sharpe сверх Aave завышен для всех basis-вариантов (раздел~\ref{sec:lim}); сравнивать их
+корректно только между собой.}
+\label{tab:main}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrrcr}
+\toprule
+Актив, период & Стратегия & CAGR, \% & Sharpe & MDD, \% & Издержки, тыс.\,\$ & Оборот & Ребал./ликв./перекл. & В базисе, \%\\
+\midrule
+\input{generated/table_main.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/equity.pdf}
+\caption{Накопленная доходность четырёх стратегий на периодах подбора и проверки.}
+\label{fig:equity}
+\end{figure}
+
+Basis с $\alpha$-коридором обгоняет Aave на обоих периодах и статичное плечо, которое
+теряет на ликвидациях (рис.~\ref{fig:equity}, табл.~\ref{tab:main}). Гейт с параметрами
+по умолчанию ($W=7$ дней, выход при carry ниже Aave) переключался
+\num{BTC-IS-gated-default-switches}--\num{ETH-IS-gated-default-switches} раз за период подбора,
+и издержки съели выигрыш: \num{BTC-OOS-gated-default-cagr}\% и \num{ETH-OOS-gated-default-cagr}\%
+CAGR на проверке. Подобранный гейт переключается редко и на подборе выигрывает у basis по BTC
+(\num{BTC-IS-gated-cagr}\% против \num{BTC-IS-basis-cagr}\%), но проигрывает по ETH
+(\num{ETH-IS-gated-cagr}\% против \num{ETH-IS-basis-cagr}\%). \textbf{На проверке гейт уступает
+basis по обоим активам}: \num{BTC-OOS-gated-cagr}\% против \num{BTC-OOS-basis-cagr}\% (BTC) и
+\num{ETH-OOS-gated-cagr}\% против \num{ETH-OOS-basis-cagr}\% (ETH). По BTC гейт провёл вне позиции
+\num{BTC-OOS-gated-out}\% проверочного периода именно в режиме низкого funding
+(рис.~\ref{fig:funding}), но проценты Aave не покрыли упущенный funding и издержки цикла.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/funding_vs_aave.pdf}
+\caption{Доходность basis-carry (скользящее среднее за окно гейта, только прошлые часы) против
+APY Aave; заливка~--- периоды, когда подобранный гейт был вне позиции.}
+\label{fig:funding}
+\end{figure}
+
+\textbf{Почему гипотеза не подтвердилась.} Рис.~\ref{fig:episodes} показывает все эпизоды,
+когда сигнал опускался ниже уровня Aave: длительность и фактическое (ex post) преимущество
+Aave над carry. Выход окупился бы лишь для точек выше кривой $\Delta=C/T$. Из
+\num{episodes-total} эпизодов таких \num{episodes-pay}: медианная длительность
+\num{episodes-median-days}~дня, \num{episodes-share-under-week}\% эпизодов короче недели, а
+в длинных эпизодах преимущество Aave составляет единицы процентов годовых. Funding
+возвращается быстрее, чем окупается выход по цене продажи базиса. Чувствительность
+(рис.~\ref{fig:sens}) согласуется с этим: при издержках $\times0{,}5$ разрыв на проверке
+сокращается (BTC \num{sens-BTC-OOS-gated-0.5}\% против \num{sens-BTC-OOS-basis-0.5}\%), при
+$\times2$ растёт (ETH \num{sens-ETH-OOS-gated-2}\% против \num{sens-ETH-OOS-basis-2}\%), но ни
+при одном множителе гейт не выигрывает вне выборки.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/episodes.pdf}
+\caption{Эпизоды низкого funding (сигнал с окном \num{gate-window-days}~дней ниже Aave): длительность
+и фактическое преимущество Aave над carry; кривая~--- порог окупаемости цикла выход\,+\,вход.}
+\label{fig:episodes}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/sensitivity.pdf}
+\caption{CAGR basis и гейта при издержках $\times0{,}5$, $\times1$, $\times2$ (параметры гейта не переподбирались).}
+\label{fig:sens}
+\end{figure}
+
+\section{Ограничения и допущения}\label{sec:lim}
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{Цены.} Обе ноги оцениваются по open Binance spot; спред спот--perp и его шум не
+моделируются, mark price perp совпадает со спотом. Поэтому волатильность basis занижена, а
+Sharpe завышен (значения 5--10 нереалистичны); сравнивать можно только варианты между собой.
+Расхождение с ценой perp Hyperliquid~--- около 4~б.п. (медиана).
+\item \textbf{Ликвидация} проверяется по цене open каждого часа, а не по high бара:
+внутричасовые выбросы не учитываются, риск ликвидации занижен. При ликвидации fractal списывает
+всю маржу (консервативно).
+\item \textbf{Издержки} взяты из [2, слайд 25] (медиана живого vault, а не наш замер), не зависят
+от размера сделки; проскальзывание при \$1~млн не моделируется, газ не учитывается.
+\item \textbf{Калибровка}: $h=1$~день для $\alpha^*$ и параметры $\alpha_U$ ($K_{\rm reb}=10$~б.п.,
+$h=30$~дней)~--- наши допущения; из-за $\alpha_U$ ребалансов больше, чем в [2].
+\item \textbf{Статичное плечо} переоткрывается после ликвидации. Aave~--- ставка пула без учёта
+лимитов ликвидности; в 2023 году TVL пула был мал. Для окна 30 дней прогрев в начале периода
+подбора неполный: первую неделю гейт не действует.
+\item Один путь истории и два актива: малая выборка эпизодов низкого funding; результат вне
+выборки~--- один прогон без доверительных интервалов.
+\end{itemize}
+
+\section{Выводы}
+Basis с калибровкой $\alpha$ по вероятности ликвидации воспроизводится на fractal-defi и вне
+выборки даёт \num{BTC-OOS-basis-cagr}\% и \num{ETH-OOS-basis-cagr}\% годовых против
+\num{BTC-OOS-aave-cagr}\% у Aave. Funding-гейт с выходом в Aave это не улучшает: при издержках
+цикла около \num{BTC-cycle-cost}\% капитала и коротких эпизодах низкого funding выход почти
+никогда не окупается, а лучшее, что находит подбор, ~--- выходить только при отрицательном funding,
+что вне выборки всё равно хуже. Направление для доработки~--- снижать стоимость выхода
+(частичный выход, лимитные ордера) или прогнозировать длительность режима, а не реагировать на
+скользящее среднее. Код, данные и чат с LLM, использованной при разработке, приложены к
+репозиторию.
+
+\small
+\begin{thebibliography}{99}\setlength{\itemsep}{0pt}
+\bibitem{kbbb} A.~Krestenko, M.~Butov, R.~Berezovskiy, D.~Bolotin. Dynamic Collateral Control for Permissionless Spot--Perpetual Basis Trading, 2026.
+\bibitem{pitch} A.~Krestenko. Permissionless Spot--Perpetual Basis Trading: Dynamic Collateral Control in DeFi. Слайды, Vega Institute / МФТИ, 28.10.2026.
+\bibitem{fractalslides} A.~Krestenko. Modelling and Backtesting DeFi Strategies. Слайды, ноябрь 2026.
+\bibitem{fractal} Logarithm Labs. fractal-defi, v1.4.0, \url{https://github.com/Logarithm-Labs/fractal-defi}, коммит 5a28120.
+\bibitem{hl} Hyperliquid Docs: funding, margining, liquidations, fees. \url{https://hyperliquid.gitbook.io/hyperliquid-docs}.
+\bibitem{aave} Aave V3 Documentation. \url{https://aave.com/docs}.
+\bibitem{llama} DefiLlama Yields API, пул d9fa8e14-0447-4207-9ae8-7810199dfa1f. \url{https://yields.llama.fi}.
+\bibitem{binance} Binance Spot API, \texttt{/api/v3/klines}. \url{https://developers.binance.com}.
+\bibitem{hmrv} S.~He, A.~Manela, O.~Ross, V.~von Wachter. Fundamentals of Perpetual Futures, 2024.
+\bibitem{ahj} D.~Ackerer, J.~Hugonnier, U.~Jermann. Perpetual Futures Pricing. Mathematical Finance, 2025.
+\bibitem{bs} A.~Borodin, P.~Salminen. Handbook of Brownian Motion~--- Facts and Formulae, 2002.
+\end{thebibliography}
+\end{document}

@@ -1,6 +1,8 @@
 PY := .venv/bin/python
+# движок LaTeX: tectonic или, например, make report TEX="latexmk -xelatex"
+TEX ?= tectonic
 
-.PHONY: setup data calibrate tune compare slide24 sensitivity figures test all
+.PHONY: setup data calibrate tune compare slide24 sensitivity figures report-inputs report test all
 
 setup:
 	uv venv --python 3.12 .venv
@@ -34,7 +36,14 @@ sensitivity:
 figures:
 	$(PY) scripts/07_figures.py
 
-all: calibrate tune compare slide24 sensitivity figures
+# числа и таблицы для отчёта из results/ -> report/generated
+report-inputs:
+	$(PY) scripts/08_report_inputs.py
+
+report: report-inputs
+	cd report && $(TEX) main.tex
+
+all: calibrate tune compare slide24 sensitivity figures report-inputs
 
 test:
 	$(PY) -m pytest -q -p no:cacheprovider

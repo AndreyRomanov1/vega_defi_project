@@ -11,7 +11,10 @@
     "target_leverage": 6.852390661081529,
     "min_leverage": 4.187026495333581,
     "max_leverage": 15.041567794938853,
-    "alpha_star_slide17": 0.127
+    "alpha_star_slide17": 0.127,
+    "sigma_180d": 0.49430910713360904,
+    "alpha_star_180d": 0.1301469348400976,
+    "sigma_implied_by_slide17": 0.4801790782431632
   },
   "ETH": {
     "coin": "ETH",
@@ -25,6 +28,9 @@
     "target_leverage": 4.99238735262312,
     "min_leverage": 3.2640751852676098,
     "max_leverage": 10.847817110185222,
-    "alpha_star_slide17": 0.176
+    "alpha_star_slide17": 0.176,
+    "sigma_180d": 0.7934895524358607,
+    "alpha_star_180d": 0.19989032687964298,
+    "sigma_implied_by_slide17": 0.6777280786796771
   }
 }
