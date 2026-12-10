@@ -50,7 +50,8 @@ def cycle_cost(alpha: float, k: float = 1.0) -> float:
 
 def save(fig, name: str) -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(FIG_DIR / f"{name}.pdf", bbox_inches="tight")
+    # без даты создания, чтобы PDF воспроизводился побайтно
+    fig.savefig(FIG_DIR / f"{name}.pdf", bbox_inches="tight", metadata={"CreationDate": None})
     fig.savefig(FIG_DIR / f"{name}.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
