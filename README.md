@@ -4,44 +4,54 @@
 по BTC и ETH на Hyperliquid на библиотеке
 [fractal-defi](https://github.com/Logarithm-Labs/fractal-defi).
 
-- **Бейзлайн** — basis по операционному рецепту Krestenko et al. (`basis_pitch`, слайд 27):
-  доля маржи α* по вероятности ликвидации, ребаланс к α* при выходе α из коридора
-  [α_L, α_U]. Коридор без α_U — дополнительный анализ.
+**Отчёт (whitepaper, 5 страниц): [`report/main.pdf`](report/main.pdf).**
+
+## О проекте
+
+Стратегия держит длинный спот и равный по размеру шорт бессрочного фьючерса (perp)
+на Hyperliquid и зарабатывает на funding, оставаясь дельта-нейтральной.
+
+- **Бейзлайн** — basis по операционному рецепту Krestenko et al. (слайды `basis_pitch`
+  курса, слайд 27): доля маржи α* подбирается по вероятности ликвидации, при выходе α
+  из коридора [α_L, α_U] позиция ребалансируется к α*.
 - **Гипотеза улучшения** — funding-гейт: когда скользящий funding (только по прошлым
   часам) падает ниже порога, позиция закрывается и капитал уходит в USDC на Aave;
   возврат — с гистерезисом. Выход из базиса дороже входа (38,9 против 19 б.п.).
-- **Сравнение** с исходным basis, статичным плечом без ребалансировки и депозитом
-  USDC в Aave. Параметры гейта подобраны на 07.2023–06.2025 и один раз проверены
-  на 07.2025–11.2026.
+- **Сравнение** с бейзлайном, статичным плечом без ребалансировки и депозитом USDC
+  в Aave. Параметры гейта подобраны на 07.2023–06.2025 и один раз проверены на
+  07.2025–11.2026.
 
 **Итог: гипотеза не подтверждается.** Вне выборки гейт уступает бейзлайну (CAGR 6,0%
 против 6,2% для BTC, 4,6% против 5,5% для ETH); по блочному бутстрэпу для BTC разница
 неотличима от нуля, для ETH гейт значимо хуже. Эпизоды низкого funding почти всегда
 короче, чем нужно для окупаемости цикла выхода и входа. На коридоре без α_U гейт
 обгоняет basis, но за счёт сброса доли маржи к α*, а не выбора момента.
-Подробности — в отчёте [`report/main.pdf`](report/main.pdf).
+
+Все численные результаты лежат в `results/`, графики — в `report/figures/`.
+Слайды курса, на которые ссылается отчёт, в репозиторий не входят.
 
 ## Воспроизведение
 
-Нужны Python 3.12, [uv](https://github.com/astral-sh/uv) и, для PDF, pdfLaTeX с latexmk.
-Пакеты TeX Live: на Arch — `texlive-basic texlive-latex texlive-latexrecommended texlive-latexextra
-texlive-fontsrecommended texlive-langcyrillic texlive-binextra`; на Debian/Ubuntu —
-`texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended cm-super
-texlive-lang-cyrillic latexmk`. Используются T2A/babel-russian, cm-super, booktabs,
-caption, placeins, geometry, hyperref, amsmath.
+Нужны Python 3.12 и [uv](https://github.com/astral-sh/uv); для сборки PDF — pdfLaTeX
+с latexmk. Без LaTeX воспроизводятся все результаты, кроме самого PDF.
 
 ```bash
 make setup    # .venv и зависимости; fractal-defi с фиксированного коммита
 make all      # калибровка, подбор гейта, сравнение, сверка со слайдом 24,
-              # чувствительность, графики, числа для отчёта
+              # чувствительность, проверки устойчивости, графики, числа для отчёта
 make test     # тесты
 make report   # report/main.pdf через latexmk -pdf (другой движок: LATEXCMD="...")
 ```
 
-Очищенные ряды лежат в `data/processed/`, поэтому `make all` не ходит в сеть.
-`make data` заново скачивает исходные данные (Hyperliquid, Binance, DefiLlama) и
-пересобирает `data/processed/`. Сверка цен с Hyperliquid в манифесте зависит от
-даты загрузки: API отдаёт только последние 5000 свечей.
+`make all` работает на закоммиченных данных из `data/processed/` и в сеть не ходит;
+полный прогон занимает несколько минут. `make data` заново скачивает исходные ряды
+(Hyperliquid, Binance, DefiLlama) и пересобирает `data/processed/`. Сверка цен с
+Hyperliquid в манифесте зависит от даты загрузки: API отдаёт только последние 5000 свечей.
+
+Пакеты TeX Live: на Arch — `texlive-basic texlive-latex texlive-latexrecommended
+texlive-latexextra texlive-fontsrecommended texlive-langcyrillic texlive-binextra`;
+на Debian/Ubuntu — `texlive-latex-base texlive-latex-recommended texlive-latex-extra
+texlive-fonts-recommended cm-super texlive-lang-cyrillic latexmk`.
 
 | Цель | Скрипт | Результат |
 |---|---|---|
@@ -74,7 +84,8 @@ tests/              тесты: Π_liq против Монте-Карло, от�
                     сохранение капитала, целостность данных и отчёта
 data/processed/     очищенные часовые ряды + манифест с sha256
 results/            все численные результаты
-report/             отчёт: main.tex, generated/ (числа из results/), figures/
+report/             отчёт: main.pdf, main.tex, generated/ (числа из results/), figures/
+llm/                транскрипт сессии работы с LLM
 ```
 
 Все числа в отчёте подставляются макросами из `report/generated/numbers.tex`,
@@ -86,9 +97,19 @@ report/             отчёт: main.tex, generated/ (числа из results/),
 Только бесплатные источники без ключей:
 
 - funding Hyperliquid (`/info fundingHistory`), часовой с 2023-06-08;
-- open часовых свечей Binance spot (BTCUSDT, ETHUSDT) как цена обеих ног;
+- open и high часовых свечей Binance spot (BTCUSDT, ETHUSDT); open — цена обеих ног,
+  high — только для проверки ликвидации внутри часа;
 - дневной APY Aave V3 USDC на Arbitrum из DefiLlama (`yields.llama.fi`).
 
-## Прозрачность
+## Использование LLM
 
-Код и отчёт написаны с помощью LLM (Claude), полный чат приложен к сдаче.
+Проект выполнен в одной сессии [Claude Code](https://claude.com/claude-code) (модель Claude).
+LLM разбирала код fractal-defi, писала конвейер данных, стратегии, тесты, графики и
+текст отчёта в LaTeX, запускала расчёты и проверяла результаты. Автор ставил задачу,
+выбирал стратегию, гипотезу и разбиение периодов, принимал решения по спорным
+допущениям и проверял отчёт по слайдам курса. Так, ошибку в выборе бейзлайна
+(прочтение слайда 27) нашёл автор, после чего бейзлайн был исправлен.
+
+Корректность вычислений проверяется не доверием к LLM, а тестами (`make test`) и
+генерацией всех чисел отчёта из `results/`. Полный транскрипт сессии лежит в
+[`llm/`](llm/).
