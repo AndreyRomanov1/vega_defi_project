@@ -34,13 +34,14 @@ def main() -> None:
     manifest["aave"] = aave_meta
 
     for coin in COINS:
-        price, price_meta = load_spot_price(coin)
+        price, high, price_meta = load_spot_price(coin)
         funding, funding_meta = load_funding(coin)
         df = pd.DataFrame({
             "price": price,
             "funding_rate": funding,
             "aave_rate": aave_rate,
             "aave_apy": aave_apy,
+            "high": high,
         })
         df.index.name = "timestamp"
         if df.isna().any().any():

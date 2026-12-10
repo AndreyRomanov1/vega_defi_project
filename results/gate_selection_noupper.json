@@ -1,0 +1,66 @@
+{
+  "criterion": "Один набор параметров для BTC и ETH с максимальным средним CAGR на периоде подбора (2023-07-01..2025-07-01); при равенстве — меньше переключений. Зафиксирован до прогона на периоде проверки.",
+  "tie_break": "Если CAGR и число переключений совпадают — меньшее минимальное время в состоянии.",
+  "grid_size": 160,
+  "selected": {
+    "GATE_WINDOW_HOURS": 504,
+    "GATE_MIN_HOLD_HOURS": 720,
+    "GATE_AAVE_WEIGHT": 0.0,
+    "GATE_EXIT": 0.0,
+    "GATE_ENTER": 0.02
+  },
+  "selected_exit_level": "funding<0",
+  "selected_is_cagr_mean": 0.15621676567314013,
+  "top5": [
+    {
+      "GATE_WINDOW_HOURS": 504,
+      "GATE_MIN_HOLD_HOURS": 720,
+      "GATE_AAVE_WEIGHT": 0.0,
+      "GATE_EXIT": 0.0,
+      "GATE_ENTER": 0.02,
+      "_level": "funding<0",
+      "cagr_mean": 0.15621676567314013,
+      "switches": 6
+    },
+    {
+      "GATE_WINDOW_HOURS": 504,
+      "GATE_MIN_HOLD_HOURS": 720,
+      "GATE_AAVE_WEIGHT": 0.0,
+      "GATE_EXIT": 0.0,
+      "GATE_ENTER": 0.05,
+      "_level": "funding<0",
+      "cagr_mean": 0.15605213766563641,
+      "switches": 6
+    },
+    {
+      "GATE_WINDOW_HOURS": 504,
+      "GATE_MIN_HOLD_HOURS": 24,
+      "GATE_AAVE_WEIGHT": 0.0,
+      "GATE_EXIT": 0.0,
+      "GATE_ENTER": 0.05,
+      "_level": "funding<0",
+      "cagr_mean": 0.15533907324558593,
+      "switches": 6
+    },
+    {
+      "GATE_WINDOW_HOURS": 504,
+      "GATE_MIN_HOLD_HOURS": 168,
+      "GATE_AAVE_WEIGHT": 0.0,
+      "GATE_EXIT": 0.0,
+      "GATE_ENTER": 0.05,
+      "_level": "funding<0",
+      "cagr_mean": 0.15533907324558593,
+      "switches": 6
+    },
+    {
+      "GATE_WINDOW_HOURS": 504,
+      "GATE_MIN_HOLD_HOURS": 336,
+      "GATE_AAVE_WEIGHT": 0.0,
+      "GATE_EXIT": 0.0,
+      "GATE_ENTER": 0.05,
+      "_level": "funding<0",
+      "cagr_mean": 0.15533907324558593,
+      "switches": 6
+    }
+  ]
+}

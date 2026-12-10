@@ -1,8 +1,9 @@
 """Шаг 6 конвейера: графики для отчёта (report/figures/*.pdf) и сводка эпизодов низкого funding.
 
-Эпизод низкого funding — непрерывный отрезок, где сигнал гейта относительно Aave
-(окно — подобранное, w = 1) ниже нуля: g_t = (1 − α*)·f̄_t − r_t < 0. Для каждого
-эпизода считается фактическое (ex post) преимущество Aave над basis-carry
+Эпизод низкого funding — непрерывный отрезок, где сигнал (окно — подобранное) ниже
+нуля, для двух триггеров: «carry ниже Aave» (w = 1: (1 − α*)·f̄_t − r_t < 0) и
+фактический триггер выбранного гейта (w = 0: f̄_t < 0). Для каждого эпизода
+считается фактическое (ex post) преимущество Aave над basis-carry
 Δ = mean(r − (1 − α*)·f) и сравнивается с порогом окупаемости цикла выход+вход:
 выход окупается, если Δ · T > C, где C — стоимость цикла в долях капитала.
 """
@@ -57,7 +58,7 @@ def save(fig, name: str) -> None:
 
 
 def equity_curves(runs: dict) -> None:
-    fig, axes = plt.subplots(2, 2, figsize=(6.6, 3.1), sharey="row")
+    fig, axes = plt.subplots(2, 2, figsize=(6.6, 2.7), sharey="row")
     for i, coin in enumerate(COINS):
         for j, period in enumerate(PERIODS):
             ax = axes[i, j]
@@ -87,7 +88,7 @@ def gate_signal(data: pd.DataFrame, alpha: float, window: int, weight: float = 1
 
 
 def funding_vs_aave(runs: dict, gate: dict) -> None:
-    fig, axes = plt.subplots(2, 1, figsize=(6.6, 2.8), sharex=True)
+    fig, axes = plt.subplots(2, 1, figsize=(6.6, 2.35), sharex=True)
     for ax, coin in zip(axes, COINS):
         data = load_hourly(coin)
         alpha = 1 / (1 + load_calibration(coin).target_leverage)
@@ -115,24 +116,29 @@ def funding_vs_aave(runs: dict, gate: dict) -> None:
     save(fig, "funding_vs_aave")
 
 
+TRIGGERS = {"aave": (1.0, "carry ниже Aave"), "funding<0": (0.0, "funding < 0 (триггер гейта)")}
+TRIGGER_COLORS = {"aave": "#2a78d6", "funding<0": "#eb6834"}
+
+
 def low_funding_episodes(gate: dict) -> pd.DataFrame:
     rows = []
     for coin in COINS:
         data = load_hourly(coin)
         alpha = 1 / (1 + load_calibration(coin).target_leverage)
-        g = gate_signal(data, alpha, gate["GATE_WINDOW_HOURS"])
         span = (data.index >= IS_START) & (data.index < OOS_END)
-        low = (g < 0) & span
-        blocks = (low != low.shift()).cumsum()
         r = (1 + data["aave_rate"]) ** HOURS_PER_YEAR - 1
         adv = r - (1 - alpha) * data["funding_rate"] * HOURS_PER_YEAR
-        for _, seg in low[low].groupby(blocks[low]):
-            t0, t1 = seg.index[0], seg.index[-1]
-            days = len(seg) / 24
-            mean_adv = float(adv.loc[t0:t1].mean())
-            rows.append({"coin": coin, "period": "IS" if t0 < IS_END else "OOS", "start": t0, "days": days,
-                         "aave_advantage": mean_adv, "exit_gain": mean_adv * days / 365,
-                         "cycle_cost": cycle_cost(alpha)})
+        for trigger, (weight, _) in TRIGGERS.items():
+            g = gate_signal(data, alpha, gate["GATE_WINDOW_HOURS"], weight)
+            low = (g < 0) & span
+            blocks = (low != low.shift()).cumsum()
+            for _, seg in low[low].groupby(blocks[low]):
+                t0, t1 = seg.index[0], seg.index[-1]
+                days = len(seg) / 24
+                mean_adv = float(adv.loc[t0:t1].mean())
+                rows.append({"coin": coin, "trigger": trigger, "period": "IS" if t0 < IS_END else "OOS",
+                             "start": t0, "days": days, "aave_advantage": mean_adv,
+                             "exit_gain": mean_adv * days / 365, "cycle_cost": cycle_cost(alpha)})
     ep = pd.DataFrame(rows)
     ep["pays_off"] = ep["exit_gain"] > ep["cycle_cost"]
     ep.to_csv(ROOT / "results" / "low_funding_episodes.csv", index=False)
@@ -140,31 +146,34 @@ def low_funding_episodes(gate: dict) -> pd.DataFrame:
 
 
 def episodes_plot(ep: pd.DataFrame) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.25), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.15), sharey=True)
     t = np.logspace(np.log10(0.04), np.log10(400), 200)
     for ax, coin in zip(axes, COINS):
         sub = ep[ep.coin == coin]
         cost = sub["cycle_cost"].iloc[0]
-        for period in PERIODS:
-            s = sub[sub.period == period]
-            ax.scatter(s["days"], s["aave_advantage"] * 100, s=14, color=PERIOD_COLORS[period],
-                       edgecolor="white", linewidth=0.5, label=PERIOD_LABELS[period], zorder=3)
+        counts = []
+        for trigger, (_, label) in TRIGGERS.items():
+            s = sub[sub.trigger == trigger]
+            ax.scatter(s["days"], s["aave_advantage"] * 100, s=14, color=TRIGGER_COLORS[trigger],
+                       marker="o" if trigger == "aave" else "^", edgecolor="white", linewidth=0.5,
+                       label=label, zorder=3)
+            counts.append(f"{len(s)}/{int(s.pays_off.sum())}")
         ax.plot(t, cost / (t / 365) * 100, color=INK, lw=1.0, label=f"окупаемость цикла, C={cost * 100:.2f}%")
         ax.set_xscale("log")
         ax.set_ylim(-30, 60)
         ax.axhline(0, color=MUTED, lw=0.7)
-        n_pay = int(sub["pays_off"].sum())
-        ax.set_title(f"{coin}: эпизодов {len(sub)}, окупилось бы {n_pay}", loc="left", color=INK)
+        ax.set_title(f"{coin}: эпизодов/окупилось бы {counts[0]} и {counts[1]}", loc="left", color=INK)
         ax.set_xlabel("длительность эпизода, дни (лог.)")
     axes[0].set_ylabel("преимущество Aave над carry,\n% годовых (ex post)")
-    axes[0].legend(loc="upper right", fontsize=7)
+    handles, labels = axes[0].get_legend_handles_labels()
     fig.tight_layout()
+    fig.legend(handles, labels, loc="lower center", ncol=3, bbox_to_anchor=(0.5, 0.97), fontsize=7)
     save(fig, "episodes")
 
 
 def sensitivity_plot() -> None:
     sens = pd.read_csv(ROOT / "results" / "sensitivity_costs.csv")
-    fig, axes = plt.subplots(1, 4, figsize=(6.6, 1.8), sharey=True)
+    fig, axes = plt.subplots(1, 4, figsize=(6.6, 1.65), sharey=True)
     for ax, (coin, period) in zip(axes, [(c, p) for c in COINS for p in PERIODS]):
         s = sens[(sens.coin == coin) & (sens.period == period)]
         x = np.arange(3)

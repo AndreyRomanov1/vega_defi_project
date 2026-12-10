@@ -1,9 +1,9 @@
 {
-  "built_at": "2026-12-10T21:11:38+00:00",
+  "built_at": "2026-12-10T23:19:10+00:00",
   "period": "2023-06-08 .. 2026-12-01 (правая граница не включена)",
   "files": {
-    "BTC_1h.csv": "b4707830edec900ad689f7d508618e74c0af155c7a4be5bbb855476468db4581",
-    "ETH_1h.csv": "d797fb428d2c95b03d133f60a4665178d261fd38b4b397b2dc3da36b8b0ccaf2",
+    "BTC_1h.csv": "6a3843a07be6b02aec5fbfd5b64d25307b1658d5f18041a4e45d1f09be20a5f5",
+    "ETH_1h.csv": "59eca72483a5ec37448c5d263b12f09ead4c8511cec81ee1ff99055ef76deebd",
     "aave_usdc_arbitrum_daily.csv": "7974703b4dbc1a9306c70449543e02478e50d7482746e83c522c5c46cbd0cd6c"
   },
   "aave": {
@@ -14,7 +14,7 @@
   },
   "BTC": {
     "price": {
-      "source": "Binance spot /api/v3/klines 1h, open",
+      "source": "Binance spot /api/v3/klines 1h, open (+ high)",
       "missing_hours_ffilled": 0
     },
     "funding": {
@@ -32,7 +32,7 @@
   },
   "ETH": {
     "price": {
-      "source": "Binance spot /api/v3/klines 1h, open",
+      "source": "Binance spot /api/v3/klines 1h, open (+ high)",
       "missing_hours_ffilled": 0
     },
     "funding": {

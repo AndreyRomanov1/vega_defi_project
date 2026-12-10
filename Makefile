@@ -2,7 +2,7 @@ PY := .venv/bin/python
 # движок LaTeX: pdfLaTeX через latexmk (пакеты TeX Live — см. README)
 LATEXCMD ?= latexmk -pdf -interaction=nonstopmode -halt-on-error
 
-.PHONY: setup data calibrate tune compare slide24 sensitivity figures report-inputs report test all
+.PHONY: setup data calibrate tune compare slide24 sensitivity robustness figures report-inputs report test all
 
 setup:
 	uv venv --python 3.12 .venv
@@ -16,9 +16,10 @@ data:
 calibrate:
 	$(PY) scripts/02_calibrate.py
 
-# подбор гейта только на периоде подбора -> results/gate_grid.csv, gate_params.json
+# подбор гейта только на периоде подбора: коридор с α_U (основной) и без него (доп. анализ)
 tune:
-	$(PY) scripts/05_tune_gate.py
+	$(PY) scripts/05_tune_gate.py upper
+	$(PY) scripts/05_tune_gate.py noupper
 
 # четыре стратегии на периодах подбора и проверки -> results/comparison_*.csv
 compare:
@@ -32,6 +33,10 @@ slide24:
 sensitivity:
 	$(PY) scripts/06_sensitivity.py
 
+# пересечения барьера ликвидации по high и бутстрэп разницы гейт − basis -> results/robustness.json
+robustness:
+	$(PY) scripts/09_robustness.py
+
 # графики report/figures/*.pdf и results/low_funding_episodes.csv
 figures:
 	$(PY) scripts/07_figures.py
@@ -43,7 +48,7 @@ report-inputs:
 report: report-inputs
 	cd report && $(LATEXCMD) main.tex
 
-all: calibrate tune compare slide24 sensitivity figures report-inputs
+all: calibrate tune compare slide24 sensitivity robustness figures report-inputs
 
 test:
 	$(PY) -m pytest -q -p no:cacheprovider

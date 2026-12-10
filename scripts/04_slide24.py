@@ -5,8 +5,8 @@
 (см. WINDOWS). Правило калибровки то же, что в основном эксперименте;
 ничего не подгоняется под слайд.
 
-Основной basis — без верхней границы α_U (рецепт слайда 27 при наших издержках);
-вариант с α_U — проверка устойчивости.
+Основной basis — с коридором [α_L, α_U] (рецепт слайда 27); вариант без α_U —
+дополнительный анализ.
 """
 import json
 import sys
@@ -39,7 +39,7 @@ def check_window(cal_start, test_start, test_end) -> dict:
         cal = calibrate(coin, cal_data["price"], cal_data["funding_rate"])
         res = {"slide24": SLIDE24[coin], "alpha_star": cal.alpha_star,
                "alpha_lower": cal.alpha_lower, "alpha_upper": cal.alpha_upper}
-        for label in ("basis", "basis_upper"):
+        for label in ("basis", "basis_noupper"):
             strategy, result, df = run(label, coin, cal, test_start, test_end, data=data)
             m = compute_metrics(strategy, result, df)
             years = (df.index[-1] - df.index[0]).total_seconds() / (365 * 24 * 3600)
@@ -54,7 +54,7 @@ def check_window(cal_start, test_start, test_end) -> dict:
                                 if not isinstance(v, dict)}),
               {lab: {k: round(res[lab][k], 4) for k in ("apy_linear", "cagr", "rebalances",
                                                         "rebalances_lower", "rebalances_upper", "max_dd")}
-               for lab in ("basis", "basis_upper")})
+               for lab in ("basis", "basis_noupper")})
     return out
 
 

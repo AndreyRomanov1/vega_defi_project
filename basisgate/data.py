@@ -39,8 +39,12 @@ def hourly_index(start: datetime = DATA_START, end: datetime = DATA_END) -> pd.D
     return pd.date_range(start, end, freq="1h", inclusive="left", tz="UTC")
 
 
-def load_spot_price(coin: str) -> tuple[pd.Series, dict]:
-    """Цена open часового бара Binance spot на сетке часов."""
+def load_spot_price(coin: str) -> tuple[pd.Series, pd.Series, dict]:
+    """Цена open и максимум high часового бара Binance spot на сетке часов.
+
+    open — цена исполнения и проверки ликвидации в бэктесте; high нужен только
+    для оценки внутричасовых пересечений барьера ликвидации.
+    """
     klines = BinanceSpotKlinesLoader(
         BINANCE_SYMBOLS[coin], interval="1h", start_time=DATA_START, end_time=DATA_END,
     ).read(with_run=True)
@@ -48,7 +52,8 @@ def load_spot_price(coin: str) -> tuple[pd.Series, dict]:
     idx = hourly_index()
     missing = int((~idx.isin(price.index)).sum())
     price = price.reindex(idx).ffill()
-    return price, {"source": "Binance spot /api/v3/klines 1h, open", "missing_hours_ffilled": missing}
+    high = klines["high"].astype(float).reindex(idx).fillna(price)
+    return price, high, {"source": "Binance spot /api/v3/klines 1h, open (+ high)", "missing_hours_ffilled": missing}
 
 
 def load_funding(coin: str) -> tuple[pd.Series, dict]:

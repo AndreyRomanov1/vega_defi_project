@@ -16,10 +16,18 @@ from basisgate.strategies import (
 )
 
 INITIAL_BALANCE = 1_000_000.0
+# основные варианты: коридор [α_L, α_U] по рецепту basis_pitch (слайд 27)
 STRATEGY_NAMES = ("basis", "static", "aave", "gated")
-# проверка устойчивости: basis и гейт (те же параметры) с верхней границей α_U;
-# их сравнение отделяет эффект выбора момента выхода от сброса α при повторном входе
-ROBUSTNESS_NAMES = ("basis_upper", "gated_upper")
+# дополнительный анализ: коридор без α_U; гейт на нём подобран отдельно (повторный подбор)
+EXTRA_NAMES = ("basis_noupper", "gated_noupper")
+# параметры гейта для каждого варианта (результат scripts/05_tune_gate.py)
+GATE_PARAM_FILES = {"gated": "gate_params.json", "gated_noupper": "gate_params_noupper.json"}
+
+
+def load_gate_params(name: str) -> dict | None:
+    """Подобранные параметры гейта для варианта ``name`` или None, если подбора ещё не было."""
+    path = ROOT / "results" / GATE_PARAM_FILES[name]
+    return json.loads(path.read_text()) if path.exists() else None
 
 
 def load_calibration(coin: str) -> AlphaCalibration:
@@ -59,14 +67,13 @@ def make_strategy(name: str, coin: str, cal: AlphaCalibration, cost_multiplier: 
         HL_MAX_LEVERAGE=HL_MAX_LEVERAGE[coin],
         COST_MULTIPLIER=cost_multiplier,
     )
-    # Рецепт basis_pitch (слайд 27): при издержках выше ~5 б.п. верхняя граница α_U
-    # исчезает, остаётся только нижняя α_L (по плечу — только верхний триггер)
-    band = dict(MIN_LEVERAGE=0.0, MAX_LEVERAGE=cal.max_leverage)
+    # коридор по плечу: ребаланс при L > L(α_L) и, если есть α_U, при L < L(α_U)
+    band = dict(MIN_LEVERAGE=cal.min_leverage, MAX_LEVERAGE=cal.max_leverage)
+    band_noupper = dict(MIN_LEVERAGE=0.0, MAX_LEVERAGE=cal.max_leverage)
     if name == "basis":
         return BandBasisStrategy(params=BasisParams(**common, **band))
-    if name == "basis_upper":
-        return BandBasisStrategy(params=BasisParams(**common, MIN_LEVERAGE=cal.min_leverage,
-                                                    MAX_LEVERAGE=cal.max_leverage))
+    if name == "basis_noupper":
+        return BandBasisStrategy(params=BasisParams(**common, **band_noupper))
     if name == "static":
         # без ребалансировки: коридор по плечу [0, ∞), переоткрытие только после ликвидации
         return BandBasisStrategy(params=BasisParams(**common, MIN_LEVERAGE=0.0, MAX_LEVERAGE=math.inf))
@@ -74,9 +81,8 @@ def make_strategy(name: str, coin: str, cal: AlphaCalibration, cost_multiplier: 
         return AaveHoldStrategy(params=AaveParams(INITIAL_BALANCE=INITIAL_BALANCE))
     if name == "gated":
         return GatedBasisStrategy(params=GatedBasisParams(**common, **band, **(gate or {})))
-    if name == "gated_upper":
-        return GatedBasisStrategy(params=GatedBasisParams(**common, MIN_LEVERAGE=cal.min_leverage,
-                                                          MAX_LEVERAGE=cal.max_leverage, **(gate or {})))
+    if name == "gated_noupper":
+        return GatedBasisStrategy(params=GatedBasisParams(**common, **band_noupper, **(gate or {})))
     raise ValueError(name)
 
 
